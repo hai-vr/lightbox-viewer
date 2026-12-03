@@ -1,0 +1,78 @@
+name: Build Release (Basis)
+
+on:
+  workflow_dispatch:
+    inputs:
+      urpRef:
+        description: "Branch, tag or commit of lightbox-viewer-urp to take the scenes from"
+        required: true
+        default: "main"
+
+env:
+  sourcePackageName: "dev.hai-vr.lightbox-viewer"
+  packageName: "dev.hai-vr.basis.lightbox-viewer"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Checkout URP scenes
+        uses: actions/checkout@v3
+        with:
+          repository: hai-vr/lightbox-viewer-urp
+          ref: ${{ inputs.urpRef }}
+          path: urp-source
+
+      - name: Assemble package
+        run: >
+          python3 -I .github/scripts/assemble-basis-package.py
+          "Packages/$sourcePackageName"
+          "urp-source/Packages/dev.hai-vr.lightbox-viewer-urp"
+          "Packages/$packageName"
+          "$packageName"
+
+      - name: get version
+        id: version
+        uses: notiz-dev/github-action-json-property@7c8cf5cc36eb85d8d287a8086a39dac59628eb31
+        with:
+            path: "Packages/${{env.packageName}}/package.json"
+            prop_path: "version"
+
+      - name: Set Environment Variables
+        run: |
+          echo "zipFile=${{ env.packageName }}-${{ steps.version.outputs.prop }}".zip >> $GITHUB_ENV
+          echo "unityPackage=${{ env.packageName }}-${{ steps.version.outputs.prop }}.unitypackage" >> $GITHUB_ENV
+
+      - name: Create Zip
+        uses: thedoctor0/zip-release@09336613be18a8208dfa66bd57efafd9e2685657
+        with:
+          type: "zip"
+          directory: "Packages/${{env.packageName}}/"
+          filename: "../../${{env.zipFile}}" # make the zip file two directories up, since we start two directories in above
+
+      - run: find "Packages/${{env.packageName}}/" -name \*.meta >> metaList
+
+      - name: Create UnityPackage
+        uses: pCYSl5EDgo/create-unitypackage@cfcd3cf0391a5ef1306342794866a9897c32af0b
+        with:
+          package-path: ${{ env.unityPackage }}
+          include-files: metaList
+
+      - name: Make Release
+        uses: softprops/action-gh-release@1e07f4398721186383de40550babbdf2b84acfc5
+        with:
+          # The plain version number is the tag of the release of the other workflow.
+          tag_name: basis-${{ steps.version.outputs.prop }}
+          target_commitish: ${{ github.sha }}
+          make_latest: "false"
+          files: |
+            ${{ env.zipFile }}
+            ${{ env.unityPackage }}
+            Packages/${{ env.packageName }}/package.json
