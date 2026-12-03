@@ -32,7 +32,7 @@ jobs:
 
       - name: Assemble package
         run: >
-          python3 -I .github/scripts/assemble-basis-package.py
+          python3 -I .github/assemble-basis-package.py
           "Packages/$sourcePackageName"
           "urp-source/Packages/dev.hai-vr.lightbox-viewer-urp"
           "Packages/$packageName"
